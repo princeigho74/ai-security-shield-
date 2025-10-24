@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Security Shield Dashboard</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Chart.js for data visualization (replaces Recharts) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <!-- Load Lucide Icons (as a script, to replace lucide-react) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom font and smooth transitions */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Custom animation for notifications */
+        @keyframes slide-in {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .animate-slide-in {
+            animation: slide-in 0.3s ease-out;
+        }
+
+        /* Chart Tooltip Styling */
+        .chartjs-tooltip {
+            background: #1e293b;
+            padding: 8px 12px;
+            border-radius: 8px;
+            color: #fff;
+            opacity: 1;
+            pointer-events: none;
+            transition: all .1s ease;
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900">
+
+    <div id="app-container" class="min-h-screen">
+        <!-- Dashboard content will be rendered here by JavaScript -->
+    </div>
+
+    <!-- Footer with Signature -->
+    <footer class="p-4 bg-gray-800 text-white text-center">
+        <p class="text-sm">
+            Built by <span class="font-bold text-indigo-400">Happy Igho Umukoro</span>, Software/AI Dev.
+        </p>
+    </footer>
+
+    <script>
+        // --- Global State Management (Mimicking React Hooks) ---
+        let state = {
+            activeTab: 'overview',
+            threats: [],
+            systemStatus: 'secure',
+            apiCalls: 0,
+            blockedAttacks: 0,
+            showNotification: false,
+            showSettings: false,
+            alertSettings: {
+                email: 'Smartxpress74@gmail.com',
+                phone: '+2349020779297',
+                emailEnabled: true,
+                smsEnabled: true,
+                highSeverityOnly: false
+            },
+            historicalData: [
+                { time: '00:00', threats: 12, blocked: 12 },
+                { time: '04:00', threats: 8, blocked: 8 },
+                { time: '08:00', threats: 15, blocked: 15 },
+                { time: '12:00', threats: 23, blocked: 22 },
+                { time: '16:00', threats: 18, blocked: 18 },
+                { time: '20:00', threats: 14, blocked: 14 }
+            ],
+            modelPerformance: [
+                { name: 'Fraud Detection', accuracy: 98.5, latency: 45 },
+                { name: 'Credit Scoring', accuracy: 96.8, latency: 52 },
+                { name: 'Transaction Classifier', accuracy: 99.2, latency: 38 },
+                { name: 'Risk Assessment', accuracy: 97.3, latency: 48 }
+            ],
+            threatDistribution: [
+                { name: 'Adversarial Input', value: 35, color: '#ef4444' },
+                { name: 'Model Extraction', value: 28, color: '#f97316' },
+                { name: 'Data Poisoning', value: 22, color: '#eab308' },
+                { name: 'API Abuse', value: 15, color: '#3b82f6' }
+            ],
+        };
+
+        let intervalId = null;
+        let chartInstances = {};
+
+        const setState = (newState) => {
+            state = { ...state, ...newState };
+            render(); // Rerender the entire application on state change
+        };
+
+        const setActiveTab = (tab) => setState({ activeTab: tab });
+
+        // --- Utility Functions ---
+
+        // Helper function to insert Lucide icons
+        const getIconSVG = (iconName, classes = '', size = 24) => {
+            try {
+                return lucide.icons[iconName.toLowerCase()] ? lucide.icons[iconName.toLowerCase()].toSvg({ class: classes, width: size, height: size }) : `<svg width="${size}" height="${size}" class="${classes}"><circle cx="12" cy="12" r="10"/></svg>`;
+            } catch (error) {
+                console.error("Lucide icon error:", error);
+                return `<svg width="${size}" height="${size}" class="${classes}"><circle cx="12" cy="12" r="10"/></svg>`;
+            }
+        };
+
+        const severityColors = {
+            low: 'bg-yellow-100 text-yellow-800 border-yellow-300',
+            medium: 'bg-orange-100 text-orange-800 border-orange-300',
+            high: 'bg-red-100 text-red-800 border-red-300'
+        };
+
+        // --- API and Side Effects (Mimicking useEffect) ---
+
+        const sendAlert = (threat) => {
+            if (!state.alertSettings.highSeverityOnly || threat.severity === 'high') {
+                if (state.alertSettings.emailEnabled) {
+                    console.log(`📧 Email sent to ${state.alertSettings.email}: ${threat.type} detected`);
+                }
+                if (state.alertSettings.smsEnabled) {
+                    console.log(`📱 SMS sent to ${state.alertSettings.phone}: ${threat.type} detected`);
+                }
+                setState({ showNotification: true });
+                setTimeout(() => setState({ showNotification: false }), 5000);
+            }
+        };
+
+        const startSimulation = () => {
+            if (intervalId) clearInterval(intervalId);
+
+            intervalId = setInterval(() => {
+                const newApiCalls = state.apiCalls + Math.floor(Math.random() * 5);
+
+                if (Math.random() > 0.7) {
+                    const newThreat = {
+                        id: Date.now(),
+                        type: ['Adversarial Input', 'Model Extraction', 'Data Poisoning', 'API Abuse'][Math.floor(Math.random() * 4)],
+                        severity: ['low', 'medium', 'high'][Math.floor(Math.random() * 3)],
+                        timestamp: new Date().toLocaleTimeString(),
+                        date: new Date().toLocaleDateString(),
+                        status: 'blocked',
+                        source: `IP: ${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`,
+                        target: ['Fraud Model', 'Credit Engine', 'Transaction AI'][Math.floor(Math.random() * 3)]
+                    };
+
+                    const newThreats = [newThreat, ...state.threats].slice(0, 50);
+                    const newBlockedAttacks = state.blockedAttacks + 1;
+
+                    // Update historical data
+                    const newHistoricalData = [...state.historicalData];
+                    newHistoricalData[newHistoricalData.length - 1] = {
+                        ...newHistoricalData[newHistoricalData.length - 1],
+                        threats: newHistoricalData[newHistoricalData.length - 1].threats + 1,
+                        blocked: newHistoricalData[newHistoricalData.length - 1].blocked + 1
+                    };
+
+                    setState({
+                        apiCalls: newApiCalls,
+                        threats: newThreats,
+                        blockedAttacks: newBlockedAttacks,
+                        historicalData: newHistoricalData
+                    });
+
+                    sendAlert(newThreat);
+
+                } else {
+                    setState({ apiCalls: newApiCalls });
+                }
+            }, 3000);
+        };
+
+        // --- Export/Action Functions ---
+
+        const exportReport = () => {
+            const report = {
+                generatedAt: new Date().toISOString(),
+                summary: {
+                    totalThreats: state.threats.length,
+                    blockedAttacks: state.blockedAttacks,
+                    apiCalls: state.apiCalls,
+                    systemStatus: state.systemStatus
+                },
+                threats: state.threats,
+                modelPerformance: state.modelPerformance,
+                historicalData: state.historicalData
+            };
+
+            const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `security-report-${Date.now()}.json`;
+            a.click();
+        };
+
+        // --- Component Render Functions (HTML String Builders) ---
+
+        const renderNotification = () => {
+            if (!state.showNotification) return '';
+            return `
+                <div class="fixed top-20 right-6 z-50 bg-white rounded-lg shadow-2xl p-4 border-l-4 border-blue-500 animate-slide-in max-w-md">
+                    <div class="flex items-start gap-3">
+                        ${getIconSVG('bell', 'text-blue-500 mt-1', 20)}
+                        <div class="flex-1">
+                            <h4 class="font-semibold text-gray-900">Security Alert Sent</h4>
+                            <p class="text-sm text-gray-600 mt-1">
+                                Notifications sent to ${state.alertSettings.email} and ${state.alertSettings.phone}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderSettingsModal = () => {
+            if (!state.showSettings) return '';
+            const settings = state.alertSettings;
+            return `
+                <div id="settings-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4" onclick="handleSettingsClose(event)">
+                    <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+                        <div class="p-6 border-b border-gray-200">
+                            <div class="flex items-center justify-between">
+                                <h2 class="text-2xl font-bold text-gray-900">Alert Settings</h2>
+                                <button onclick="setState({ showSettings: false })" class="text-gray-500 hover:text-gray-700">
+                                    ${getIconSVG('x-circle', '', 24)}
+                                </button>
+                            </div>
+                        </div>
+                        <div class="p-6 space-y-6">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-2">Email Address</label>
+                                <input
+                                    type="email"
+                                    id="settings-email"
+                                    value="${settings.email}"
+                                    onchange="handleSettingChange('email', this.value)"
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-2">Phone Number</label>
+                                <input
+                                    type="tel"
+                                    id="settings-phone"
+                                    value="${settings.phone}"
+                                    onchange="handleSettingChange('phone', this.value)"
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                />
+                            </div>
+                            <div class="space-y-3">
+                                <label class="flex items-center gap-3">
+                                    <input
+                                        type="checkbox"
+                                        ${settings.emailEnabled ? 'checked' : ''}
+                                        onchange="handleSettingChange('emailEnabled', this.checked)"
+                                        class="w-5 h-5 text-blue-500 rounded"
+                                    />
+                                    <span class="text-gray-700">Enable Email Notifications</span>
+                                </label>
+                                <label class="flex items-center gap-3">
+                                    <input
+                                        type="checkbox"
+                                        ${settings.smsEnabled ? 'checked' : ''}
+                                        onchange="handleSettingChange('smsEnabled', this.checked)"
+                                        class="w-5 h-5 text-blue-500 rounded"
+                                    />
+                                    <span class="text-gray-700">Enable SMS Notifications</span>
+                                </label>
+                                <label class="flex items-center gap-3">
+                                    <input
+                                        type="checkbox"
+                                        ${settings.highSeverityOnly ? 'checked' : ''}
+                                        onchange="handleSettingChange('highSeverityOnly', this.checked)"
+                                        class="w-5 h-5 text-blue-500 rounded"
+                                    />
+                                    <span class="text-gray-700">Alert only for High Severity threats</span>
+                                </label>
+                            </div>
+                            <div class="flex gap-3 pt-4">
+                                <button
+                                    onclick="setState({ showSettings: false })"
+                                    class="flex-1 px-6 py-3 bg-gradient-to-r from-blue-500 to-cyan-500 text-white font-semibold rounded-lg hover:shadow-lg transition-all"
+                                >
+                                    Save Settings
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+
+        const handleSettingsClose = (event) => {
+            if (event.target.id === 'settings-modal') {
+                setState({ showSettings: false });
+            }
+        };
+
+        const handleSettingChange = (key, value) => {
+            setState({ alertSettings: { ...state.alertSettings, [key]: value } });
+        };
+
+        const renderSecurityMetric = (iconName, label, value, status, trend) => {
+            const borderColor = status === 'good' ? '#10b981' : status === 'warning' ? '#f59e0b' : '#ef4444';
+            const trendHtml = trend ? `
+                <div class="flex items-center gap-1 mt-2 text-sm text-green-600">
+                    ${getIconSVG('trending-up', '', 16)}
+                    <span>${trend}</span>
+                </div>` : '';
+            const Icon = getIconSVG(iconName, '', 18);
+
+            return `
+                <div class="bg-white rounded-lg shadow-lg p-6 border-l-4 transform hover:scale-105 transition-transform" style="border-color: ${borderColor}">
+                    <div class="flex items-start justify-between">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-2 text-gray-600 text-sm mb-2">
+                                ${Icon}
+                                <span class="font-medium">${label}</span>
+                            </div>
+                            <div class="text-3xl font-bold text-gray-900">${value}</div>
+                            ${trendHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderThreatItem = (threat) => {
+            const colors = severityColors[threat.severity];
+            return `
+                <div class="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+                    <div class="flex items-start justify-between mb-2">
+                        <div class="flex items-center gap-2">
+                            ${getIconSVG('alert-triangle', 'text-red-500', 20)}
+                            <div>
+                                <span class="font-semibold text-gray-900 block">${threat.type}</span>
+                                <span class="text-xs text-gray-500">Target: ${threat.target}</span>
+                            </div>
+                        </div>
+                        <span class="px-3 py-1 rounded-full text-xs font-semibold border ${colors}">
+                            ${threat.severity.toUpperCase()}
+                        </span>
+                    </div>
+                    <div class="text-sm text-gray-600 space-y-1">
+                        <div class="flex justify-between">
+                            <span>Source: ${threat.source}</span>
+                            <span class="text-green-600 font-medium flex items-center gap-1">
+                                ${getIconSVG('check-circle', '', 14)} ${threat.status}
+                            </span>
+                        </div>
+                        <div class="text-xs text-gray-500 flex justify-between">
+                            <span>${threat.date}</span>
+                            <span>${threat.timestamp}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderModelProtectionCard = (name, status, confidence, requests) => {
+            const icon = status === 'protected' ? 'check-circle' : 'alert-circle';
+            const iconColor = status === 'protected' ? 'text-green-500' : 'text-yellow-500';
+            const confidenceColor = status === 'protected' ? 'text-green-600' : 'text-yellow-600';
+
+            return `
+                <div class="bg-gradient-to-br from-white to-gray-50 rounded-lg shadow-md p-5 border border-gray-200 hover:shadow-xl transition-shadow">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-semibold text-gray-900">${name}</h3>
+                        ${getIconSVG(icon, iconColor, 20)}
+                    </div>
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-sm">
+                            <span class="text-gray-600">Protection Level</span>
+                            <span class="font-semibold ${confidenceColor}">${confidence}%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div class="bg-green-500 h-2 rounded-full transition-all" style="width: ${confidence}%"></div>
+                        </div>
+                        <div class="text-xs text-gray-500 pt-2">${requests.toLocaleString()} requests/day</div>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderRoleCard = (role, permissions, users) => `
+            <div class="bg-white rounded-lg shadow-md p-5 border border-gray-200">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-semibold text-gray-900">${role}</h3>
+                    <span class="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-xs font-semibold">
+                        ${users} users
+                    </span>
+                </div>
+                <div class="space-y-2">
+                    ${permissions.map(perm => `
+                        <div class="flex items-center gap-2 text-sm text-gray-600">
+                            ${getIconSVG('check-circle', 'text-green-500', 14)}
+                            <span>${perm}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+
+
+        // --- Chart Rendering Functions (Chart.js) ---
+
+        const destroyCharts = () => {
+            Object.values(chartInstances).forEach(chart => chart.destroy());
+            chartInstances = {};
+        };
+
+        const createLineChart = (data) => {
+            const ctx = document.getElementById('threatActivityChart').getContext('2d');
+            destroyCharts(); // Clear previous charts before drawing new ones
+
+            chartInstances.lineChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.map(d => d.time),
+                    datasets: [
+                        {
+                            label: 'Threats Detected',
+                            data: data.map(d => d.threats),
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.2)',
+                            tension: 0.4,
+                            fill: false
+                        },
+                        {
+                            label: 'Threats Blocked',
+                            data: data.map(d => d.blocked),
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.2)',
+                            tension: 0.4,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { ticks: { color: '#fff' }, grid: { color: '#ffffff20' } },
+                        y: { ticks: { color: '#fff' }, grid: { color: '#ffffff20' } }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#fff' } },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            titleColor: '#fff',
+                            bodyColor: '#e5e7eb',
+                            borderColor: '#3b82f6',
+                            borderWidth: 1,
+                            cornerRadius: 4,
+                        }
+                    }
+                }
+            });
+        };
+
+        const createPieChart = (data) => {
+            const ctx = document.getElementById('attackDistributionChart').getContext('2d');
+
+            chartInstances.pieChart = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: data.map(d => d.name),
+                    datasets: [{
+                        label: 'Distribution',
+                        data: data.map(d => d.value),
+                        backgroundColor: data.map(d => d.color),
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: '#fff',
+                                boxWidth: 10,
+                                padding: 20
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed !== null) {
+                                        label += context.parsed + '%';
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        };
+
+        const createBarChart = (data) => {
+            const ctx = document.getElementById('modelPerformanceChart').getContext('2d');
+            destroyCharts(); // Clear previous charts
+
+            chartInstances.barChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.name),
+                    datasets: [
+                        {
+                            label: 'Accuracy (%)',
+                            data: data.map(d => d.accuracy),
+                            backgroundColor: '#10b981',
+                        },
+                        {
+                            label: 'Latency (ms)',
+                            data: data.map(d => d.latency),
+                            backgroundColor: '#3b82f6',
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            ticks: { color: '#fff', autoSkip: false, maxRotation: 45, minRotation: 45 },
+                            grid: { display: false }
+                        },
+                        y: { ticks: { color: '#fff' }, grid: { color: '#ffffff20' } }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#fff' } },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            titleColor: '#fff',
+                            bodyColor: '#e5e7eb',
+                            borderColor: '#3b82f6',
+                            borderWidth: 1,
+                            cornerRadius: 4,
+                        }
+                    }
+                }
+            });
+        };
+
+        // --- Main Render Function (The Application) ---
+
+        const render = () => {
+            const appContainer = document.getElementById('app-container');
+            const { activeTab, systemStatus, apiCalls, blockedAttacks, threats, historicalData, modelPerformance, threatDistribution } = state;
+
+            // 1. Build Header and Tabs
+            const headerHtml = `
+                <header class="bg-black bg-opacity-50 backdrop-blur-md border-b border-blue-500/30 sticky top-0 z-40">
+                    <div class="container mx-auto px-6 py-4">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <div class="bg-gradient-to-r from-blue-500 to-cyan-500 p-2 rounded-lg">
+                                    ${getIconSVG('shield', 'text-white', 28)}
+                                </div>
+                                <div>
+                                    <h1 class="text-2xl font-bold text-white">AI Security Shield</h1>
+                                    <p class="text-blue-300 text-sm">Financial Model Protection Platform</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <button
+                                    onclick="exportReport()"
+                                    class="flex items-center gap-2 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors"
+                                >
+                                    ${getIconSVG('download', '', 18)}
+                                    <span class="font-semibold text-sm">Export Report</span>
+                                </button>
+                                <button
+                                    onclick="setState({ showSettings: true })"
+                                    class="flex items-center gap-2 px-4 py-2 bg-white/10 text-white rounded-lg hover:bg-white/20 transition-colors"
+                                >
+                                    ${getIconSVG('settings', '', 18)}
+                                </button>
+                                <div class="flex items-center gap-2 px-4 py-2 rounded-full ${systemStatus === 'secure' ? 'bg-green-500/20 text-green-300' : 'bg-red-500/20 text-red-300'}">
+                                    <div class="w-2 h-2 rounded-full ${systemStatus === 'secure' ? 'bg-green-400' : 'bg-red-400'} animate-pulse"></div>
+                                    <span class="font-semibold text-sm">System ${systemStatus === 'secure' ? 'Secure' : 'Alert'}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+            `;
+
+            const tabData = [
+                { id: 'overview', label: 'Overview', icon: 'activity' },
+                { id: 'threats', label: 'Threats', icon: 'alert-triangle' },
+                { id: 'models', label: 'Models', icon: 'database' },
+                { id: 'analytics', label: 'Analytics', icon: 'bar-chart-3' },
+                { id: 'performance', label: 'Performance', icon: 'trending-up' },
+                { id: 'users', label: 'User Roles', icon: 'users' }
+            ];
+
+            const tabsHtml = `
+                <div class="container mx-auto px-6 py-6">
+                    <div class="flex gap-2 mb-6 overflow-x-auto">
+                        ${tabData.map(tab => `
+                            <button
+                                onclick="setActiveTab('${tab.id}')"
+                                class="flex items-center gap-2 px-6 py-3 rounded-lg font-semibold transition-all whitespace-nowrap ${
+                                    activeTab === tab.id
+                                        ? 'bg-gradient-to-r from-blue-500 to-cyan-500 text-white shadow-lg'
+                                        : 'bg-white/10 text-white hover:bg-white/20'
+                                }"
+                            >
+                                ${getIconSVG(tab.icon, '', 18)}
+                                ${tab.label}
+                            </button>
+                        `).join('')}
+                    </div>
+            `;
+
+            // 2. Build Content based on activeTab
+            let contentHtml = '';
+
+            if (activeTab === 'overview') {
+                contentHtml = `
+                    <div class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                            ${renderSecurityMetric('activity', 'API Requests', apiCalls.toLocaleString(), 'good', '+12% from yesterday')}
+                            ${renderSecurityMetric('shield', 'Threats Blocked', blockedAttacks, 'good', '99.8% success rate')}
+                            ${renderSecurityMetric('lock', 'Models Protected', '8', 'good')}
+                            ${renderSecurityMetric('eye', 'Active Monitoring', '24/7', 'good')}
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <div class="bg-white/10 backdrop-blur-md rounded-xl shadow-2xl p-6 border border-blue-500/30">
+                                <h3 class="text-xl font-bold text-white mb-4">Threat Activity (24h)</h3>
+                                <div style="height: 250px;">
+                                    <canvas id="threatActivityChart"></canvas>
+                                </div>
+                            </div>
+
+                            <div class="bg-white/10 backdrop-blur-md rounded-xl shadow-2xl p-6 border border-blue-500/30">
+                                <h3 class="text-xl font-bold text-white mb-4">Attack Types Distribution</h3>
+                                <div style="height: 250px;">
+                                    <canvas id="attackDistributionChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white/10 backdrop-blur-md rounded-xl shadow-2xl p-6 border border-blue-500/30">
+                            <h2 class="text-xl font-bold text-white mb-4 flex items-center gap-2">
+                                ${getIconSVG('alert-triangle', '', 24)}
+                                Recent Security Events
+                            </h2>
+                            <div class="space-y-3">
+                                ${threats.slice(0, 5).length > 0 ? (
+                                    threats.slice(0, 5).map(renderThreatItem).join('')
+                                ) : (
+                                    `<div class="text-center py-12 text-gray-400">
+                                        ${getIconSVG('shield', 'mx-auto mb-3 opacity-50', 48)}
+                                        <p>No threats detected. System is secure.</p>
+                                    </div>`
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (activeTab === 'threats') {
+                contentHtml = `
+                    <div class="space-y-6">
+                        <div class="bg-white/10 backdrop-blur-md rounded-xl shadow-2xl p-6 border border-blue-500/30">
+                            <div class="flex items-center justify-between mb-6">
+                                <h2 class="text-2xl font-bold text-white">Threat Intelligence</h2>
+                                <div class="flex items-center gap-3 text-white">
+                                    ${getIconSVG('mail', '', 18)}
+                                    <span class="text-sm">${state.alertSettings.email}</span>
+                                    ${getIconSVG('phone', 'ml-3', 18)}
+                                    <span class="text-sm">${state.alertSettings.phone}</span>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                                <div class="bg-red-500/20 border border-red-500/50 rounded-lg p-4">
+                                    <div class="text-red-300 text-sm font-semibold mb-1">High Severity</div>
+                                    <div class="text-3xl font-bold text-white">
+                                        ${threats.filter(t => t.severity === 'high').length}
+                                    </div>
+                                </div>
+                                <div class="bg-orange-500/20 border border-orange-500/50 rounded-lg p-4">
+                                    <div class="text-orange-300 text-sm font-semibold mb-1">Medium Severity</div>
+                                    <div class="text-3xl font-bold text-white">
+                                        ${threats.filter(t => t.severity === 'medium').length}
+                                    </div>
+                                </div>
+                                <div class="bg-yellow-500/20 border border-yellow-500/50 rounded-lg p-4">
+                                    <div class="text-yellow-300 text-sm font-semibold mb-1">Low Severity</div>
+                                    <div class="text-3xl font-bold text-white">
+                                        ${threats.filter(t => t.severity === 'low').length}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="space-y-3 max-h-[600px] overflow-y-auto">
+                                ${threats.map(renderThreatItem).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (activeTab === 'models') {
+                contentHtml = `
+                    <div class="bg-white/10 backdrop-blur-md rounded-xl shadow-2xl p-6 border border-blue-500/30">
+                        <h2 class="text-2xl font-bold text-white mb-6">Protected AI Models</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            ${renderModelProtectionCard("Fraud Detection Model", "protected", 98, 45000)}
+                            ${renderModelProtectionCard("Credit Scoring Engine", "protected", 96, 32000)}
+                            ${renderModelProtectionCard("Transaction Classifier", "protected", 99, 78000)}
+                            ${renderModelProtectionCard("Risk Assessment AI", "protected", 97, 21000)}
+                            ${renderModelProtectionCard("AML Detection System", "protected", 95, 56000)}
+                            ${renderModelProtectionCard("Anomaly Detection", "protected", 98, 67000)}
+                            ${renderModelProtectionCard("Customer Behavior AI", "protected", 94, 41000)}
+                            ${renderModelProtectionCard("Market Prediction Model", "protected", 96, 29000)}
+                        </div>
+                    </div>
+                `;
+            } else if (activeTab === 'analytics') {
+                contentHtml = `
+                    <div class="space-y-6">
+                        <div class="bg-white/10 backdrop-blur-md rounded-xl shadow-2xl p-6 border border-blue-500/30">
+                            <h2 class="text-2xl font-bold text-white mb-6">Security Analytics</h2>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div class="bg-white rounded-lg p-6">
+                                    <h3 class="font-bold text-gray-900 mb-4">Attack Types Distribution</h3>
+                                    <div class="space-y-3">
+                                        ${['Adversarial Input', 'Model Extraction', 'Data Poisoning', 'API Abuse'].map((type, idx) => {
+                                            const value = [35, 28, 22, 15][idx];
+                                            return `
+                                                <div>
+                                                    <div class="flex justify-between text-sm mb-1">
+                                                        <span class="text-gray-700">${type}</span>
+                                                        <span class="font-semibold">${value}%</span>
+                                                    </div>
+                                                    <div class="w-full bg-gray-200 rounded-full h-2">
+                                                        <div class="bg-gradient-to-r from-blue-500 to-cyan-500 h-2 rounded-full transition-all" style="width: ${value}%"></div>
+                                                    </div>
+                                                </div>
+                                            `;
+                                        }).join('')}
+                                    </div>
+                                </div>
+                                <div class="bg-white rounded-lg p-6">
+                                    <h3 class="font-bold text-gray-900 mb-4">Defense Mechanisms</h3>
+                                    <div class="space-y-4">
+                                        ${[
+                                            'Input Validation', 'Anomaly Detection', 'Rate Limiting',
+                                            'Encryption', 'Access Control', 'Model Monitoring'
+                                        ].map(mechanism => `
+                                            <div class="flex items-center justify-between">
+                                                <div class="flex items-center gap-2">
+                                                    ${getIconSVG('check-circle', 'text-green-500', 20)}
+                                                    <span class="text-gray-700">${mechanism}</span>
+                                                </div>
+                                                <span class="text-green-600 font-semibold">Active</span>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (activeTab === 'performance') {
+                contentHtml = `
+                    <div class="space-y-6">
+                        <div class="bg-white/10 backdrop-blur-md rounded-xl shadow-2xl p-6 border border-blue-500/30">
+                            <h2 class="text-2xl font-bold text-white mb-6">Model Performance Metrics</h2>
+                            <div style="height: 400px;">
+                                <canvas id="modelPerformanceChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="bg-white/10 backdrop-blur-md rounded-xl shadow-2xl p-6 border border-blue-500/30">
+                                <h3 class="text-xl font-bold text-white mb-4">System Health</h3>
+                                <div class="space-y-4">
+                                    ${[
+                                        { name: 'CPU Usage', value: 45, color: 'bg-green-500' },
+                                        { name: 'Memory Usage', value: 62, color: 'bg-blue-500' },
+                                        { name: 'Network Load', value: 38, color: 'bg-cyan-500' },
+                                        { name: 'Storage Usage', value: 71, color: 'bg-purple-500' }
+                                    ].map(metric => `
+                                        <div>
+                                            <div class="flex justify-between text-sm mb-2 text-white">
+                                                <span>${metric.name}</span>
+                                                <span class="font-semibold">${metric.value}%</span>
+                                            </div>
+                                            <div class="w-full bg-gray-700 rounded-full h-3">
+                                                <div class="${metric.color} h-3 rounded-full transition-all" style="width: ${metric.value}%"></div>
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                            <div class="bg-white/10 backdrop-blur-md rounded-xl shadow-2xl p-6 border border-blue-500/30">
+                                <h3 class="text-xl font-bold text-white mb-4">Uptime & Reliability</h3>
+                                <div class="space-y-4">
+                                    <div class="bg-white/10 rounded-lg p-4">
+                                        <div class="text-sm text-gray-300 mb-1">System Uptime</div>
+                                        <div class="text-3xl font-bold text-white">99.97%</div>
+                                        <div class="text-xs text-gray-400 mt-1">Last 30 days</div>
+                                    </div>
+                                    <div class="bg-white/10 rounded-lg p-4">
+                                        <div class="text-sm text-gray-300 mb-1">Mean Time to Detect</div>
+                                        <div class="text-3xl font-bold text-white">2.3s</div>
+                                        <div class="text-xs text-gray-400 mt-1">Average response time</div>
+                                    </div>
+                                    <div class="bg-white/10 rounded-lg p-4">
+                                        <div class="text-sm text-gray-300 mb-1">False Positive Rate</div>
+                                        <div class="text-3xl font-bold text-white">0.2%</div>
+                                        <div class="text-xs text-gray-400 mt-1">Industry leading accuracy</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (activeTab === 'users') {
+                const recentLogs = [
+                    { user: 'admin@company.com', action: 'Updated security policy', time: '2 minutes ago', role: 'Administrator' },
+                    { user: 'analyst1@company.com', action: 'Investigated threat #1247', time: '15 minutes ago', role: 'Security Analyst' },
+                    { user: 'engineer@company.com', action: 'Deployed model update', time: '1 hour ago', role: 'Model Engineer' },
+                    { user: 'compliance@company.com', action: 'Generated audit report', time: '2 hours ago', role: 'Compliance Officer' }
+                ];
+                contentHtml = `
+                    <div class="bg-white/10 backdrop-blur-md rounded-xl shadow-2xl p-6 border border-blue-500/30">
+                        <h2 class="text-2xl font-bold text-white mb-6">User Role Management</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            ${renderRoleCard("Administrator", ['Full system access', 'Configure security policies', 'Manage user roles', 'Export reports', 'System configuration'], 3)}
+                            ${renderRoleCard("Security Analyst", ['View all threats', 'Investigate incidents', 'Create reports', 'Monitor dashboards', 'Configure alerts'], 8)}
+                            ${renderRoleCard("Model Engineer", ['Deploy AI models', 'View model metrics', 'Update configurations', 'Access performance data'], 12)}
+                            ${renderRoleCard("Compliance Officer", ['View audit logs', 'Generate compliance reports', 'Review security policies', 'Access historical data'], 5)}
+                            ${renderRoleCard("Operations Manager", ['View system status', 'Monitor uptime', 'Receive critical alerts', 'Basic reporting'], 6)}
+                            ${renderRoleCard("Read-Only Viewer", ['View dashboards', 'Access basic metrics', 'View public reports'], 15)}
+                        </div>
+                        <div class="mt-6 bg-white rounded-lg p-6">
+                            <h3 class="font-bold text-gray-900 mb-4">Recent Access Log</h3>
+                            <div class="space-y-3">
+                                ${recentLogs.map(log => `
+                                    <div class="flex items-center justify-between py-3 border-b border-gray-200 last:border-0">
+                                        <div class="flex-1">
+                                            <div class="font-semibold text-gray-900">${log.user}</div>
+                                            <div class="text-sm text-gray-600">${log.action}</div>
+                                        </div>
+                                        <div class="text-right">
+                                            <div class="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded-full mb-1">${log.role}</div>
+                                            <div class="text-xs text-gray-500">${log.time}</div>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // 3. Assemble and inject all HTML
+            appContainer.innerHTML = headerHtml + tabsHtml + contentHtml + '</div>' + renderNotification() + renderSettingsModal();
+
+            // 4. Post-Render: Initialize Charts (MUST be done after injection)
+            destroyCharts();
+
+            if (activeTab === 'overview') {
+                if (document.getElementById('threatActivityChart')) createLineChart(historicalData);
+                if (document.getElementById('attackDistributionChart')) createPieChart(threatDistribution);
+            } else if (activeTab === 'performance') {
+                if (document.getElementById('modelPerformanceChart')) createBarChart(modelPerformance);
+            }
+        };
+
+        // --- Initialization ---
+        window.onload = () => {
+            // Start the background simulation loop
+            startSimulation();
+            // Initial render
+            render();
+        };
+
+        // Handle initial rendering and subsequent state changes
+        window.addEventListener('resize', render); // Optional: Re-render charts on resize
+    </script>
+</body>
+</html>
+
